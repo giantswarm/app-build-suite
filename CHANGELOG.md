@@ -5,11 +5,40 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), following
 
 ## [Unreleased]
 
+### Added
+
+- Option `--giantswarm-validator-require-published-icon` makes check `C0003` fail when the icon returns
+  HTTP 404, for repositories that want the icon to exist at build time. (giantswarm/app-build-suite#638)
+
+### Changed
+
+- Check `C0003` no longer fails the build when the icon host is unavailable or the icon isn't published yet.
+  It logs a warning naming the URL and passes instead. This covers HTTP 404, 408, 429 and 5xx, DNS,
+  connection and TLS errors, timeouts, and truncated or garbled responses. HTTP 404, 408 and 429 failed the
+  check before, and TLS errors or truncated responses during the download crashed the build.
+  (giantswarm/app-build-suite#638)
+- Check `C0003` only fetches well-formed http or https URLs and fails the check for anything else, including
+  local `file://` paths and non-string `icon` values, without fetching it.
+- Check `C0003` limits reading the icon to 30 seconds and 5 MiB. A slower download counts as an
+  unavailable host, a larger icon fails the check.
+- Check `C0004` fails a non-string or malformed `icon` value instead of crashing the build.
+- A Giant Swarm validator that raises an error now counts as a failed check instead of crashing the build,
+  so `--giantswarm-validator-ignored-checks` and `--disable-strict-giantswarm-validator` apply to it.
+- `IconHostUnreachableError` is renamed to `IconUnavailableError`. The old name stays as a deprecated alias.
+
+## [2.6.0] - 2026-11-17
+
+### Changed
+
+- The own-image exemption of the image reference check also covers the `--override-chart-version` tag, so a
+  chart that keeps its declared appVersion can exempt its own image.
+
 ## [2.5.3] - 2026-11-02
 
 ### Changed
 
 - Update architect to v10.14.9 (giantswarm/app-build-suite#663)
+- Update architect to v10.16.7 (giantswarm/app-build-suite#682)
 
 ## [2.5.2] - 2026-10-15
 
@@ -474,7 +503,8 @@ Initial release
     - config file is loaded from `.abs/main.yaml`, not from `.abs.yaml` (for future needs)
 - testing basic classes and pipelines
 
-[Unreleased]: https://github.com/giantswarm/app-build-suite/compare/v2.5.3...HEAD
+[Unreleased]: https://github.com/giantswarm/app-build-suite/compare/v2.6.0...HEAD
+[2.6.0]: https://github.com/giantswarm/app-build-suite/compare/v2.5.3...v2.6.0
 [2.5.3]: https://github.com/giantswarm/app-build-suite/compare/v2.5.2...v2.5.3
 [2.5.2]: https://github.com/giantswarm/app-build-suite/compare/v2.5.1...v2.5.2
 [2.5.1]: https://github.com/giantswarm/app-build-suite/compare/v2.5.0...v2.5.1
