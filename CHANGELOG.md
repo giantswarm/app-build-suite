@@ -25,6 +25,7 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), following
 - A Giant Swarm validator that raises an error now counts as a failed check instead of crashing the build,
   so `--giantswarm-validator-ignored-checks` and `--disable-strict-giantswarm-validator` apply to it.
 - `IconHostUnreachableError` is renamed to `IconUnavailableError`. The old name stays as a deprecated alias.
+- Update helm to v3.22.2 (giantswarm/app-build-suite#714)
 
 ## [2.6.0] - 2026-11-17
 
