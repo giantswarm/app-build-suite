@@ -21,6 +21,7 @@ from step_exec_lib.errors import ValidationError
 from app_build_suite.build_steps.giant_swarm_validators.helm import (
     HasValuesSchema,
     HasTeamLabel,
+    helpers_set_team_label,
 )
 from app_build_suite.build_steps.giant_swarm_validators.icon import (
     IconDomainIsValid,
@@ -29,10 +30,8 @@ from app_build_suite.build_steps.giant_swarm_validators.icon import (
 )
 from app_build_suite.build_steps.giantswarm_helm_validator import GiantSwarmHelmValidator
 from app_build_suite.build_steps.helm_consts import (
-    VALUES_SCHEMA_JSON,
-    CHART_YAML,
     TEMPLATES_DIR,
-    HELPERS_YAML,
+    VALUES_SCHEMA_JSON,
 )
 from tests.build_steps.helpers import init_config_for_step
 
@@ -54,128 +53,83 @@ def test_has_values_schema_validator(mocker: MockerFixture, config: Namespace) -
 
 
 @pytest.mark.parametrize(
-    "chart_yaml_input,templates_input,expected_result",
+    "chart_yaml_input,expected_result",
     [
-        # case: both files valid, validation should pass
+        ("annotations:\n  application.giantswarm.io/team: 'honeybadger'", True),
+        ("annotations:\n  io.giantswarm.application.team: 'honeybadger'", True),
+        ("annotations:\n  application.giantswarm.io/team: ", False),
+        ("annotations:\n  application.giantswarm.io/team: ''", True),
+        ("annotations:\n  application.giantwarm.io/team: 'broccoli'", False),
+        ("name: my-app", False),
+    ],
+    ids=[
+        "annotation",
+        "OCI format annotation",
+        "annotation without value",
+        "empty string annotation",
+        "annotation name typo",
+        "no annotations",
+    ],
+)
+def test_has_team_label_validator(
+    chart_yaml_input: str,
+    expected_result: bool,
+    mocker: MockerFixture,
+    config: Namespace,
+) -> None:
+    mock_chart_yaml(mocker, chart_yaml_input)
+
+    assert HasTeamLabel().validate(config) == expected_result
+
+
+@pytest.mark.parametrize(
+    "helpers_name,helpers_input,expected_result",
+    [
         (
-            # Chart.yaml
-            """
-annotations:
-  application.giantswarm.io/team: 'honeybadger'""",
-            # _helpers.yaml
+            "_helpers.yaml",
             """
    {{- define "hello-world-app.labels" -}}
    application.giantswarm.io/team: {{ index .Chart.Annotations "application.giantswarm.io/team" | quote }}
    {{- end }}""",
             True,
         ),
-        # case: both files valid, helpers has default team, validation should pass
         (
-            # Chart.yaml
-            """
-annotations:
-  application.giantswarm.io/team: 'honeybadger'""",
-            # _helpers.yaml
-            """
-   {{- define "hello-world-app.labels" -}}
-   application.giantswarm.io/team: """
-            + """{{ index .Chart.Annotations "application.giantswarm.io/team" | default "honeybadger" | quote }}
-   {{- end }}""",
+            "_helpers.tpl",
+            'application.giantswarm.io/team: {{ index .Chart.Annotations "application.giantswarm.io/team"'
+            ' | default "honeybadger" | quote }}',
             True,
         ),
-        # case: team annotation present, but has no value; should fail
         (
-            # Chart.yaml
-            """
-annotations:
-  application.giantswarm.io/team: """,
-            # _helpers.yaml
-            """application.giantswarm.io/team: {{ index .Chart.Annotations "application.giantswarm.io/team" | quote }}""",  # noqa: E501
-            False,
-        ),
-        # case: team annotation has typo; should fail
-        (
-            # Chart.yaml
-            """
-annotations:
-  application.giantwarm.io/team: 'broccoli'""",
-            # _helpers.yaml
-            """application.giantswarm.io/team: {{ index .Chart.Annotations "application.giantswarm.io/team" | quote }}""",  # noqa: E501
-            False,
-        ),
-        # case: team annotation is OK, but not present in _helpers.py; should fail
-        (
-            # Chart.yaml
-            """
-annotations:
-  application.giantswarm.io/team: 'broccoli'""",
-            # _helpers.yaml
-            """bogus line""",
-            False,
-        ),
-        # case: OCI format annotation, validation should pass
-        (
-            # Chart.yaml
-            """
-annotations:
-  io.giantswarm.application.team: 'honeybadger'""",
-            # _helpers.yaml
-            """
-   {{- define "hello-world-app.labels" -}}
-   application.giantswarm.io/team: {{ index .Chart.Annotations "io.giantswarm.application.team" | quote }}
-   {{- end }}""",
+            "_helpers.tpl",
+            'io.giantswarm.application.team: {{ index .Chart.Annotations "io.giantswarm.application.team" | quote }}',
             True,
         ),
-        # case: OCI format annotation in helpers, validation should pass
         (
-            # Chart.yaml
-            """
-annotations:
-  io.giantswarm.application.team: 'honeybadger'""",
-            # _helpers.yaml
-            """
-   {{- define "hello-world-app.labels" -}}
-   io.giantswarm.application.team: {{ index .Chart.Annotations "io.giantswarm.application.team" | quote }}
-   {{- end }}""",
-            True,
+            "_helpers.tpl",
+            'application.giantswarm.io/team: {{ index .Chart.Annotations "application.giantwarm.io/team" | quote }}',
+            False,
         ),
+        ("_helpers.tpl", "bogus line", False),
+        (None, "", False),
     ],
     ids=[
-        "both valid",
-        "valid with default team",
-        "team label value missing",
-        "team label name typo",
-        "not used in _templates.yaml",
-        "OCI format annotation with new format in helpers",
-        "OCI format annotation with OCI format in helpers",
+        "_helpers.yaml",
+        "_helpers.tpl with default team",
+        "OCI format",
+        "annotation name typo",
+        "no team label line",
+        "no helpers file",
     ],
 )
-def test_has_team_label_validator(
-    chart_yaml_input: str,
-    templates_input: str,
-    expected_result: bool,
-    mocker: MockerFixture,
-    config: Namespace,
+def test_helpers_set_team_label(
+    helpers_name: str | None, helpers_input: str, expected_result: bool, tmp_path: pathlib.Path
 ) -> None:
-    mock_exists = mocker.patch("os.path.exists")
-    mock_open_chart_yaml = mocker.mock_open(read_data=chart_yaml_input)
-    mock_open_templates = mocker.mock_open(read_data=templates_input)
-    mock_opens_chart_yaml = mocker.patch("app_build_suite.build_steps.giant_swarm_validators.mixins.open")
-    mock_opens_template_yaml = mocker.patch("app_build_suite.build_steps.giant_swarm_validators.helm.open")
+    templates = tmp_path / TEMPLATES_DIR
+    templates.mkdir()
+    if helpers_name:
+        (templates / helpers_name).write_text(helpers_input)
 
-    mock_opens_chart_yaml.return_value = mock_open_chart_yaml()
-    mock_opens_template_yaml.return_value = mock_open_templates()
-
-    val = HasTeamLabel()
-    assert val.validate(config) == expected_result
-    assert mock_exists.call_args_list[0].args[0] == os.path.join(config.chart_dir, CHART_YAML)
-    assert mock_opens_chart_yaml.call_args_list[0].args[0] == os.path.join(config.chart_dir, CHART_YAML)
-
-    if mock_exists.call_count > 1:
-        assert mock_exists.call_args_list[1].args[0] == os.path.join(config.chart_dir, TEMPLATES_DIR, HELPERS_YAML)
-        assert mock_opens_template_yaml.call_args_list[0].args[0] == os.path.join(
-            config.chart_dir, TEMPLATES_DIR, HELPERS_YAML
-        )
+    assert helpers_set_team_label(str(tmp_path)) == expected_result
 
 
 ICON_URL = "https://s.giantswarm.io/x.svg"
