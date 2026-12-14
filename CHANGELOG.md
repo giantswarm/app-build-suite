@@ -5,6 +5,8 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), following
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-14
+
 ### Added
 
 - Check `C0001` also passes a chart whose own `_helpers` file does not set the team label when every object its
@@ -510,7 +512,8 @@ Initial release
     - config file is loaded from `.abs/main.yaml`, not from `.abs.yaml` (for future needs)
 - testing basic classes and pipelines
 
-[Unreleased]: https://github.com/giantswarm/app-build-suite/compare/v2.6.0...HEAD
+[Unreleased]: https://github.com/giantswarm/app-build-suite/compare/v2.7.0...HEAD
+[2.7.0]: https://github.com/giantswarm/app-build-suite/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/giantswarm/app-build-suite/compare/v2.5.3...v2.6.0
 [2.5.3]: https://github.com/giantswarm/app-build-suite/compare/v2.5.2...v2.5.3
 [2.5.2]: https://github.com/giantswarm/app-build-suite/compare/v2.5.1...v2.5.2
