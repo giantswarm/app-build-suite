@@ -59,3 +59,12 @@ def find_nearest_source(rendered: str, line_no: int) -> Optional[str]:
         if line.startswith("# Source: "):
             return line[len("# Source: ") :].strip()
     return None
+
+
+def mapping_value(node: Optional[yaml.Node], key: str) -> Optional[yaml.Node]:
+    """The value node of 'key' in a composed mapping node, or None when 'node' is no mapping or lacks the key."""
+    if isinstance(node, yaml.MappingNode):
+        for key_node, value_node in node.value:
+            if isinstance(key_node, yaml.ScalarNode) and key_node.value == key:
+                return value_node
+    return None

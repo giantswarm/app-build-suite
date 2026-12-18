@@ -5,7 +5,16 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), following
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-14
+
 ### Added
+
+- Check `C0001` also passes a chart whose own `_helpers` file does not set the team label when every object its
+  own templates render carries `application.giantswarm.io/team` with the annotated team. A chart whose labels
+  come from a library chart's helpers, like `helm-mcp-lib`, passes without copying the label line into its own
+  helpers. The new step `HelmTeamLabelValidator` does this half of the check on the chart rendered by
+  `HelmTemplateValidator`, and follows the Giant Swarm validator's options. A chart that passed before still
+  passes; for one with the helpers line, rendered objects without the label are logged as warnings.
 
 - Option `--giantswarm-validator-require-published-icon` makes check `C0003` fail when the icon returns
   HTTP 404, for repositories that want the icon to exist at build time. (giantswarm/app-build-suite#638)
@@ -25,6 +34,7 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), following
 - A Giant Swarm validator that raises an error now counts as a failed check instead of crashing the build,
   so `--giantswarm-validator-ignored-checks` and `--disable-strict-giantswarm-validator` apply to it.
 - `IconHostUnreachableError` is renamed to `IconUnavailableError`. The old name stays as a deprecated alias.
+- Update stefanzweifel/git-auto-commit-action to v7.3.1 (giantswarm/app-build-suite#716)
 
 ## [2.6.0] - 2026-11-17
 
@@ -503,7 +513,8 @@ Initial release
     - config file is loaded from `.abs/main.yaml`, not from `.abs.yaml` (for future needs)
 - testing basic classes and pipelines
 
-[Unreleased]: https://github.com/giantswarm/app-build-suite/compare/v2.6.0...HEAD
+[Unreleased]: https://github.com/giantswarm/app-build-suite/compare/v2.7.0...HEAD
+[2.7.0]: https://github.com/giantswarm/app-build-suite/compare/v2.6.0...v2.7.0
 [2.6.0]: https://github.com/giantswarm/app-build-suite/compare/v2.5.3...v2.6.0
 [2.5.3]: https://github.com/giantswarm/app-build-suite/compare/v2.5.2...v2.5.3
 [2.5.2]: https://github.com/giantswarm/app-build-suite/compare/v2.5.1...v2.5.2

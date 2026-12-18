@@ -75,17 +75,17 @@ Helm build pipeline executes in sequence the following set of steps:
     - Only writes if changes were made by previous steps (HelmVersionSetter, HelmHomeUrlSetter,
       HelmArtifactHubMetadataSetter, or HelmChartMetadataBuilder)
     - Uses `yaml.dump` which may reformat the file (removes comments, reorders keys)
-    - The original formatting is preserved by HelmChartYAMLRestorer (step 15) which restores from the backup
+    - The original formatting is preserved by HelmChartYAMLRestorer (step 17) which restores from the backup
     - config options: none
 8. GiantSwarmHelmValidator: runs simple validation rules against the chart source files. Checks for rules we
    want to enforce as company policy.
     - Currently, supports the following checks
       ([have a look at the code for details](../app_build_suite/build_steps/giant_swarm_validators/)):
         - `F0001` `HasValuesSchema` - checks if the `values.schema.json` file is present.
-        - `C0001` `HasTeamLabel` - a bit naive check if the team annotation is present (it only checks for the
-          correct definition in `Chart.yaml` and then if the `_templates.yaml` is present and the recommended
-          label is there) or is not empty. Check
-          [the example](../examples/apps/hello-world-app/templates/_helpers.yaml) here.
+        - `C0001` `HasTeamLabel` - checks that the team annotation (`application.giantswarm.io/team` or
+          `io.giantswarm.application.team`) is present in `Chart.yaml` and has a value. Whether the chart sets
+          that team as a label is the second half of the check, done by HelmTeamLabelValidator (step 14) once the
+          chart is rendered. Check [the example](../examples/apps/hello-world-app/templates/_helpers.yaml) here.
         - `C0002` `IconExists` - checks if the `icon` field is present in `Chart.yaml` and is not empty.
         - `C0003` `IconIsAlmostSquare` - validates that the icon image is close to a square shape (max 33%
           aspect ratio deviation). Only a well-formed http or https URL is fetched; anything else fails the
@@ -167,13 +167,26 @@ Helm build pipeline executes in sequence the following set of steps:
           other tag or by digest included. Without either override nothing is exempt.
           Can be given multiple times (`ABS_HELM_IMAGE_REFERENCE_VALIDATOR_OWN_IMAGE` takes one name or a
           `[a, b]` list).
-14. HelmChartBuilder: this step does the actual chart build using Helm by running `helm package`.
+14. HelmTeamLabelValidator: the label half of Giant Swarm check `C0001`. The chart passes when either:
+    - its own `templates/_helpers.yaml` or `templates/_helpers.tpl` has a line that sets
+      `application.giantswarm.io/team` from the team annotation, for example
+      `application.giantswarm.io/team: {{ index .Chart.Annotations "io.giantswarm.application.team" | quote }}`;
+      objects rendered without the label are then logged as warnings;
+    - or every object its own templates render (step 12's render: documents whose `# Source:` is
+      `<chart>/templates/...`) carries `application.giantswarm.io/team` (or `io.giantswarm.application.team`)
+      set to the annotated team, and there is at least one. This is how a chart whose labels come from a library
+      chart's helpers passes. Objects of dependency charts, CRDs from `crds/` and Helm tests are not checked.
+    - Without the helpers line and without a render (the helm template validator is disabled), the check fails.
+    - config options: the Giant Swarm validator's (step 8). `--disable-giantswarm-helm-validator` turns it off,
+      and with `--disable-strict-giantswarm-validator` or `C0001` in `--giantswarm-validator-ignored-checks` a
+      failure is only a warning.
+15. HelmChartBuilder: this step does the actual chart build using Helm by running `helm package`.
     - config options:
         - `--destination`: path of a directory to store the packaged Helm chart tgz
-15. HelmChartMetadataFinalizer: completes and writes the metadata files gathered by HelmChartMetadataBuilder.
+16. HelmChartMetadataFinalizer: completes and writes the metadata files gathered by HelmChartMetadataBuilder.
     - Creates the `<chart>-<version>.tgz-meta/` directory with metadata files
     - config options: none
-16. HelmChartYAMLRestorer: restores the original `Chart.yaml` file from the `.back` backup created by
+17. HelmChartYAMLRestorer: restores the original `Chart.yaml` file from the `.back` backup created by
     ChartYamlWriter.
     - Only restores if changes were made during the build
     - Can be disabled to keep the modified Chart.yaml

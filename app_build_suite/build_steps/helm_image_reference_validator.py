@@ -19,7 +19,7 @@ from step_exec_lib.types import Context, StepType
 from app_build_suite.build_steps.helm_consts import context_key_rendered_chart
 from app_build_suite.build_steps.steps import STEP_VALIDATE
 from app_build_suite.errors import BuildError
-from app_build_suite.utils.yaml_strict import UniqueKeyLoader, find_nearest_source
+from app_build_suite.utils.yaml_strict import UniqueKeyLoader, find_nearest_source, mapping_value
 
 logger = logging.getLogger(__name__)
 
@@ -128,19 +128,11 @@ def _image_value_nodes(node: Optional[yaml.Node]) -> Iterator[yaml.ScalarNode]:
             yield from _image_value_nodes(item)
 
 
-def _mapping_value(node: Optional[yaml.Node], key: str) -> Optional[yaml.Node]:
-    if isinstance(node, yaml.MappingNode):
-        for key_node, value_node in node.value:
-            if isinstance(key_node, yaml.ScalarNode) and key_node.value == key:
-                return value_node
-    return None
-
-
 def is_test_hook(document: Optional[yaml.Node]) -> bool:
     """Whether the manifest is a Helm test: every event its `helm.sh/hook` annotation names is a test event, so
     only `helm test` creates it and no release installs it."""
-    annotations = _mapping_value(_mapping_value(document, "metadata"), "annotations")
-    hook = _mapping_value(annotations, HOOK_ANNOTATION)
+    annotations = mapping_value(mapping_value(document, "metadata"), "annotations")
+    hook = mapping_value(annotations, HOOK_ANNOTATION)
     if not isinstance(hook, yaml.ScalarNode):
         return False
     events = {event.strip() for event in hook.value.split(",")} - {""}
